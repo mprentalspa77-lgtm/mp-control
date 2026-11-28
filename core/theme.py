@@ -8,7 +8,8 @@ html,body,.stApp,[class*="css"]{font-family:Manrope,system-ui,sans-serif}
 .stApp{background:var(--bg);color:var(--tx)}
 h1,h2,h3,.d{font-family:Sora,sans-serif!important;margin:0;letter-spacing:0}
 .m{color:var(--mu)}.g{color:var(--au)}
-#MainMenu,footer,[data-testid="stToolbar"],[data-testid="stDecoration"]{display:none!important}
+#MainMenu,[data-testid="stMainMenu"],footer,[data-testid="stToolbarActions"],[data-testid="stAppDeployButton"],[data-testid="stDecoration"]{display:none!important}
+[data-testid="stExpandSidebarButton"]{color:#D9B26A!important}
 header[data-testid="stHeader"]{background:transparent}
 .block-container{padding:26px 34px 80px!important;max-width:100%!important}
 
@@ -38,7 +39,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:foc
 .help{font-size:12px;color:var(--mu);margin:4px 0 14px;line-height:1.5}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:6px 0 16px}
 .kpi{background:var(--pn2);border-radius:12px;padding:14px 16px}.kpi span{font-size:12px;color:var(--mu)}.kpi b{display:block;font:700 26px Sora,sans-serif;margin-top:4px}
-.logo{position:fixed;right:24px;bottom:14px;width:260px;pointer-events:none;opacity:.95;z-index:1}
+.logo{position:fixed;right:20px;bottom:12px;width:140px;pointer-events:none;opacity:.5;z-index:0}
 
 /* ---- botones y campos ---- */
 .stApp button[data-testid="stBaseButton-primary"],.stApp button[data-testid="stBaseButton-primaryFormSubmit"],.stApp button[data-testid="stBaseButton-secondaryFormSubmit"]{border:0;border-radius:10px;padding:10px 16px;font:700 14px Manrope,sans-serif;background:var(--au);color:var(--bg);transition:background .2s,transform .2s}
