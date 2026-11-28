@@ -1,0 +1,13 @@
+[server]
+enableStaticServing = true   # sirve static/logo.webp en /app/static/logo.webp
+
+[theme]
+base = "dark"
+primaryColor = "#D9B26A"
+backgroundColor = "#0B1736"
+secondaryBackgroundColor = "#12214A"
+textColor = "#F3EEE3"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
