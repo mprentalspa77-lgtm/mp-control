@@ -1,474 +1,123 @@
+"""MP Control · MP Rental SpA — aplicación Streamlit (Hito final).
+Estructura: core/ (conexión, login, reglas y tema) · modulos/ (una pantalla por archivo) · database/ (SQL de Supabase)."""
+import importlib
 import streamlit as st
-import datetime
-from db_manager import (get_supabase_client, consultar_datos, contar_datos, consultar_en,
-                        subir_foto_recepcion, registrar_recepcion)
+from core import auth, calculos, clima, db, nav, theme
+from core.ui import html, esc, ahora
 
-# Configuración de página
-st.set_page_config(page_title="MP Control · MP Rental SpA", layout="wide", page_icon="🔧")
+st.set_page_config(page_title="MP Control · MP Rental SpA", page_icon="static/logo.webp", layout="wide", initial_sidebar_state="expanded")
+LOGO = "/app/static/logo.webp"
+REFRESCO = "30s"  # la app vuelve a leer Supabase cada 30 segundos mientras está abierta
 
-# CSS PERSONALIZADO - Esto hace que se parezca al Figma
-st.markdown("""
-<style>
-    /* Fondo general oscuro */
-    .stApp {
-        background-color: #f5f5f5;
-    }
-    
-    /* Header personalizado */
-    .main-header {
-        background-color: #1e293b;
-        color: white;
-        padding: 1rem 2rem;
-        border-radius: 8px;
-        margin-bottom: 2rem;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-    
-    .main-header h1 {
-        color: white;
-        margin: 0;
-        font-size: 1.5rem;
-    }
-    
-    .main-header p {
-        color: #94a3b8;
-        margin: 0.2rem 0 0 0;
-        font-size: 0.9rem;
-    }
-    
-    /* Tarjetas de métricas */
-    .metric-card {
-        background-color: white;
-        padding: 1.5rem;
-        border-radius: 12px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        margin-bottom: 1rem;
-        border-left: 4px solid #ef4444;
-    }
-    
-    .metric-card h3 {
-        margin: 0 0 0.5rem 0;
-        color: #1e293b;
-        font-size: 0.9rem;
-        text-transform: uppercase;
-    }
-    
-    .metric-card .value {
-        font-size: 2rem;
-        font-weight: bold;
-        color: #ef4444;
-        margin: 0;
-    }
-    
-    /* Login card */
-    .login-container {
-        max-width: 450px;
-        margin: 3rem auto;
-        background-color: white;
-        padding: 3rem;
-        border-radius: 16px;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-    }
-    
-    .login-title {
-        text-align: center;
-        color: #1e293b;
-        margin-bottom: 0.5rem;
-        font-size: 1.8rem;
-    }
-    
-    .login-subtitle {
-        text-align: center;
-        color: #64748b;
-        margin-bottom: 2rem;
-        font-size: 0.95rem;
-    }
-    
-    /* Botones personalizados */
-    .stButton>button {
-        background-color: #ef4444;
-        color: white;
-        border: none;
-        padding: 0.6rem 2rem;
-        border-radius: 8px;
-        font-weight: 600;
-        font-size: 1rem;
-        transition: all 0.3s;
-    }
-    
-    .stButton>button:hover {
-        background-color: #dc2626;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 6px rgba(239, 68, 68, 0.3);
-    }
-    
-    /* Sidebar */
-    .css-1d391kg {
-        background-color: #1e293b;
-    }
-    
-    .css-1d391kg .stMarkdown {
-        color: white;
-    }
-    
-    /* Alertas */
-    .alert-box {
-        background-color: #fef2f2;
-        border-left: 4px solid #ef4444;
-        padding: 1rem;
-        border-radius: 8px;
-        margin: 1rem 0;
-    }
-    
-    .alert-box.success {
-        background-color: #f0fdf4;
-        border-left-color: #22c55e;
-    }
-    
-    .alert-box.info {
-        background-color: #eff6ff;
-        border-left-color: #3b82f6;
-    }
-    
-    /* Formulario */
-    .stTextInput>div>div>input, .stSelectbox>div>div>select, .stTextArea>div>div>textarea {
-        border-radius: 8px;
-        border: 1px solid #e2e8f0;
-    }
-    
-    /* Ocultar elementos de Streamlit */
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
-    
-    /* Badge de usuario */
-    .user-badge {
-        display: inline-block;
-        background-color: #10b981;
-        color: white;
-        padding: 0.3rem 0.8rem;
-        border-radius: 20px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        margin-left: 0.5rem;
-    }
-</style>
-""", unsafe_allow_html=True)
 
-# Inicializar session state
-if 'logged_in' not in st.session_state:
-    st.session_state.logged_in = False
-    st.session_state.user = None
-    st.session_state.role = None
-    st.session_state.user_name = None
-    st.session_state.user_id = None
+# ------------------------------------------------------------------ acceso
+def pantalla_login() -> None:
+    theme.aplicar(oculta_menu_lateral=True)
+    theme.fondo_login()
+    html('<div class="lg-h"><div class="lg-b"><span class="lg-m">M</span><span>MP CONTROL</span></div><span class="lg-r">MP RENTAL SPA</span></div>')
+    izq, der = st.columns([1.25, 1], gap="large")
+    with izq:
+        html('<div class="lg-eye">CONTROL OPERATIVO EN TIEMPO REAL</div>'
+             '<h1 class="lg-t">Lo que pasa en el patio, <span>ya está en el sistema.</span></h1>'
+             '<p class="lg-p">Recepción de equipos y control de repuestos en el instante en que ocurren. Para decidir con datos, no con memoria.</p>'
+             '<div class="lg-st"><span><i style="background:var(--v)"></i>Taller conectado</span><span><i style="background:var(--au)"></i>Datos al día</span></div>')
+    with der.container(key="card_login"):
+        html('<div class="lg-eye2">ACCESO A OPERACIONES</div><h2 style="font-size:28px;line-height:1.2;margin:0 0 12px">Bienvenido/a a MP Control</h2>'
+             '<p class="m" style="margin:0 0 6px;line-height:1.5;font-size:13px">“Un equipo registrado a tiempo es un cobro justo y una decisión a tiempo.”</p>')
+        if st.session_state.get("aviso_login"):
+            st.warning(st.session_state.pop("aviso_login"))
+        with st.form("form_login"):
+            usuario = st.text_input("Usuario", placeholder="juan u operario", autocomplete="username")
+            clave = st.text_input("Contraseña", type="password", placeholder="••••••••", autocomplete="current-password")
+            entrar = st.form_submit_button("Ingresar", width="stretch")
+        if entrar:
+            ok, msg = auth.iniciar_sesion(usuario, clave)
+            if ok:
+                st.rerun()
+            st.error(msg)
+        with st.expander("¿Primera vez? Solicitar acceso"):
+            st.caption("El jefe recibe tu solicitud y, si la aprueba, te entrega tu usuario y contraseña.")
+            with st.form("form_solicitud", clear_on_submit=True):
+                nombre = st.text_input("Nombre")
+                correo = st.text_input("Correo", placeholder="juan@mprental.cl")
+                enviar = st.form_submit_button("Enviar solicitud", width="stretch")
+            if enviar:
+                ok, msg = auth.solicitar_acceso(nombre, correo)
+                (st.success if ok else st.error)(msg)
+    html(f'<img class="lg-f" src="{LOGO}" alt="MP Rental SpA">')
 
-# ==================== PÁGINA DE LOGIN ====================
-if not st.session_state.logged_in:
-    # Header de la página de login
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
-        st.markdown("""
-        <div style="text-align: center; margin-bottom: 1rem;">
-            <h1 style="color: #1e293b; margin: 0;">MP CONTROL</h1>
-            <p style="color: #64748b; margin: 0.5rem 0;">MP RENTAL SPA</p>
-        </div>
-        """, unsafe_allow_html=True)
-    
-    # Card de login
-    st.markdown('<div class="login-container">', unsafe_allow_html=True)
-    
-    st.markdown('<h2 class="login-title">Acceso a Operaciones</h2>', unsafe_allow_html=True)
-    st.markdown('<p class="login-subtitle">Recepción de equipos y control de repuestos en el instante en que ocurren</p>', unsafe_allow_html=True)
-    
-    with st.form("login_form", clear_on_submit=False):
-        st.markdown('<div style="margin-bottom: 1.5rem;">', unsafe_allow_html=True)
-        email_input = st.text_input("Usuario", placeholder="juan o operario")
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-        st.markdown('<div style="margin-bottom: 1.5rem;">', unsafe_allow_html=True)
-        pass_input = st.text_input("Contraseña", type="password", placeholder="••••••••")
-        st.markdown('</div>', unsafe_allow_html=True)
-        
-        col_a, col_b, col_c = st.columns([1, 1.5, 1])
-        with col_b:
-            submit_login = st.form_submit_button("Ingresar", use_container_width=True)
-    
-    st.markdown('</div>', unsafe_allow_html=True)
-    
-    # Info de demo
-    st.markdown("""
-    <div style="text-align: center; margin-top: 2rem; color: #64748b; font-size: 0.9rem;">
-        <p>🔐 <strong>Demo:</strong> juan (jefe) / operario</p>
-        <p style="font-size: 0.85rem;">Contraseña: mp2026</p>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    # Procesar login
-    if submit_login:
-        sb = get_supabase_client()
-        try:
-            auth_response = sb.auth.sign_in_with_password({
-                "email": f"{email_input}@mprental.cl" if "@" not in email_input else email_input,
-                "password": pass_input
-            })
-            
-            if auth_response.user:
-                # Obtener datos del usuario desde la tabla usuarios
-                usuarios = consultar_datos("usuarios", "usuario, rol", {"auth_uid": auth_response.user.id})
-                
-                if usuarios:
-                    st.session_state.logged_in = True
-                    st.session_state.user = email_input
-                    st.session_state.user_id = auth_response.user.id
-                    st.session_state.role = usuarios[0]['rol']
-                    st.session_state.user_name = usuarios[0]['usuario']
-                    st.rerun()
-                else:
-                    st.error("Usuario no encontrado en la base de datos.")
-            else:
-                st.error("Usuario o contraseña incorrectos.")
-        except Exception as e:
-            st.error(f"Error de conexión: {str(e)}")
 
-# ==================== APLICACIÓN PRINCIPAL ====================
-else:
-    # Sidebar
+# ------------------------------------------------------------------ menú lateral
+def barra_lateral() -> None:
+    u = st.session_state["usuario"]
+    insignias = {}
+    try:
+        d = calculos.cargar()
+        dec = calculos.decisiones(d)
+        insignias = {"proximas": len(dec["mp"]), "compras": len(dec["comp"])}
+        if u["jefe"]:
+            insignias["decisiones"] = calculos.total_decisiones(dec)
+            insignias["usuarios"] = dec["acc"]
+    except Exception:  # noqa: BLE001  (el menú debe verse aunque falle una consulta)
+        pass
     with st.sidebar:
-        # Header del sidebar
-        st.markdown(f"""
-        <div style="background-color: #0f172a; padding: 1.5rem; border-radius: 12px; margin-bottom: 1rem;">
-            <h3 style="color: white; margin: 0 0 0.5rem 0;"> {st.session_state.user_name}</h3>
-            <p style="color: #94a3b8; margin: 0; font-size: 0.9rem;">{st.session_state.role}</p>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Navegación
-        st.markdown("### Navegación")
-        page = st.radio(
-            "",
-            ["🏠 Inicio", "📥 Recepción de Equipos", "📊 Salidas y Contratos", "🔧 Mantenciones", "📦 Flota de Equipos", "📋 Decisiones Pendientes"],
-            label_visibility="collapsed"
-        )
-        
-        st.markdown("---")
-        
-        if st.button("🚪 Cerrar Sesión", use_container_width=True):
-            sb = get_supabase_client()
-            sb.auth.sign_out()
-            st.session_state.clear()
+        html(f'<img class="brand" src="{LOGO}" alt="MP Rental SpA">')
+        for grupo, items in nav.NAV:
+            html(f'<div class="lab">{grupo.upper()}</div>')
+            for clave, texto in items:
+                n = insignias.get(clave)
+                etiqueta = f"{texto}  :red[**{n}**]" if n else texto
+                if st.button(etiqueta, key=f"nav_{clave}", width="stretch"):
+                    st.session_state["vista"] = clave
+        st.write("")
+        if st.button("Cerrar sesión", key="nav_salir", width="stretch"):
+            auth.cerrar_sesion()
             st.rerun()
-    
-    # ==================== PÁGINA: INICIO ====================
-    if "🏠 Inicio" in page:
-        # Header
-        st.markdown(f"""
-        <div class="main-header">
-            <h1>👋 Bienvenido/a, {st.session_state.user_name}</h1>
-            <p>MP Rental SpA · {datetime.datetime.now().strftime('%d de %B de %Y')} · {datetime.datetime.now().strftime('%H:%M')}</p>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Métricas principales
-        col1, col2, col3, col4 = st.columns(4)
-        
-        # Obtener datos de la base de datos
-        n_total = contar_datos("equipos")
-        n_arriendo = contar_datos("equipos", {"ubicacion": "arriendo"})
-        n_patio = contar_datos("equipos", {"ubicacion": "patio-reg"})
-        n_revision = contar_datos("equipos", {"ubicacion": "revision"})
-        n_sin_registro = contar_datos("equipos", {"ubicacion": "patio-sin"})
-        n_alertas = n_revision + n_sin_registro
-        
-        with col1:
-            st.markdown(f"""
-            <div class="metric-card">
-                <h3>🔧 Total Equipos</h3>
-                <p class="value">{n_total}</p>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        with col2:
-            st.markdown(f"""
-            <div class="metric-card" style="border-left-color: #3b82f6;">
-                <h3>📤 En Arriendo</h3>
-                <p class="value" style="color: #3b82f6;">{n_arriendo}</p>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        with col3:
-            st.markdown(f"""
-            <div class="metric-card" style="border-left-color: #22c55e;">
-                <h3>✅ En Patio</h3>
-                <p class="value" style="color: #22c55e;">{n_patio}</p>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        with col4:
-            st.markdown(f"""
-            <div class="metric-card" style="border-left-color: #f59e0b;">
-                <h3>⚠️ Alertas</h3>
-                <p class="value" style="color: #f59e0b;">{n_alertas}</p>
-            </div>
-            """, unsafe_allow_html=True)
-        
-        # Alertas y decisiones pendientes
-        st.markdown("### 🔔 Alertas y Decisiones Pendientes")
-        
-        if n_sin_registro:
-            st.warning(f"{n_sin_registro} equipo(s) están en el patio SIN registro de recepción.")
-        if n_revision:
-            st.error(f"{n_revision} equipo(s) en revisión esperan decisión del Jefe.")
+        st.caption("Conectado a la base de datos de MP Rental SpA.")
 
-        equipos_devueltos = consultar_datos("equipos", "codigo_equipo, nombre, ubicacion", {"ubicacion": "patio-reg"})
-        
-        if equipos_devueltos:
-            st.markdown(f"""
-            <div class="alert-box info">
-                <strong>️ Información:</strong> Hay {len(equipos_devueltos)} equipo(s) en patio. 
-                El sistema está conectado correctamente a la base de datos.
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            st.markdown(f"""
-            <div class="alert-box success">
-                <strong>✅ Todo en orden:</strong> La base de datos está conectada correctamente.
-            </div>
-            """, unsafe_allow_html=True)
-        
-        # Accesos rápidos
-        st.markdown("### ⚡ Accesos Rápidos")
-        col_a, col_b = st.columns(2)
-        with col_a:
-            if st.button("📥 Ir a Recepción de Equipos", use_container_width=True):
-                st.info("Use el menú lateral: Recepción de Equipos.")
-        with col_b:
-            if st.button(" Ver Flota Completa", use_container_width=True):
-                st.info("Esta funcionalidad estará disponible próximamente")
-    
-    # ==================== PÁGINA: RECEPCIÓN DE EQUIPOS ====================
-    elif "📥 Recepción de Equipos" in page:
-        # Header
-        st.markdown(f"""
-        <div class="main-header">
-            <h1>📥 Recepción de Equipos (Taller)</h1>
-            <p>Registre el ingreso de un equipo que vuelve de arriendo</p>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Obtener equipos en arriendo
-        equipos_arriendo = consultar_en("equipos", "codigo_equipo, nombre, ubicacion", "ubicacion", ["arriendo", "patio-sin"])
-        ubic_por_codigo = {e["codigo_equipo"]: e["ubicacion"] for e in equipos_arriendo}
-        estados_fisicos = consultar_datos("cat_estados_fisicos", "estado_fisico")
-        
-        if not equipos_arriendo:
-            st.markdown("""
-            <div class="alert-box">
-                <strong>⚠️ Sin equipos disponibles</strong>
-                <p>No hay equipos en arriendo ni en patio sin registro pendientes de recepción.</p>
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            # Crear diccionario de opciones
-            opciones_equipos = {f"{e['codigo_equipo']} - {e['nombre']}": e['codigo_equipo'] for e in equipos_arriendo}
-            opciones_estados = [e['estado_fisico'] for e in estados_fisicos] if estados_fisicos else ["Bueno", "Regular", "Malo"]
-            
-            # Formulario de recepción
-            st.markdown("### Datos del Equipo")
-            
-            with st.form("form_recepcion", clear_on_submit=False):
-                col1, col2 = st.columns([2, 1])
-                with col1:
-                    seleccion = st.selectbox(
-                        "Seleccione el equipo que llega:",
-                        list(opciones_equipos.keys()),
-                        label_visibility="collapsed"
-                    )
-                    codigo_equipo = opciones_equipos[seleccion]
-                
-                with col2:
-                    st.markdown('<div style="padding: 0.5rem; background-color: #f0f9ff; border-radius: 8px; text-align: center;">', unsafe_allow_html=True)
-                    st.markdown("**📍 Estado:** Pendiente de recepción")
-                    st.markdown('</div>', unsafe_allow_html=True)
-                
-                st.markdown("---")
-                
-                col_a, col_b, col_c = st.columns(3)
-                with col_a:
-                    horometro = st.number_input(
-                        " Lectura de Horómetro (h)",
-                        min_value=0,
-                        step=1,
-                        help="Ingrese la lectura actual del horómetro del equipo"
-                    )
-                
-                with col_b:
-                    estado_fis = st.selectbox(
-                        "🔍 Estado Físico",
-                        opciones_estados,
-                        help="Seleccione el estado físico del equipo al llegar"
-                    )
-                
-                with col_c:
-                    st.markdown('<div style="padding: 0.5rem; background-color: #f0fdf4; border-radius: 8px; text-align: center; margin-top: 2rem;">', unsafe_allow_html=True)
-                    st.markdown("**✅ Listo para registrar**")
-                    st.markdown('</div>', unsafe_allow_html=True)
-                
-                obs = st.text_area(
-                    "📝 Observaciones del mecánico (opcional)",
-                    height=100,
-                    placeholder="Ej: Golpe en tapa lateral, desgaste normal, etc."
-                )
-                
-                # Foto del equipo (simulado - Streamlit no permite upload en forms)
-                st.markdown("📸 Foto del equipo (obligatoria)")
-                uploaded_file = st.file_uploader("Seleccione archivo", type=['jpg', 'jpeg', 'png'], label_visibility="collapsed")
-                
-                st.markdown("---")
-                
-                col_x, col_y, col_z = st.columns([1, 2, 1])
-                with col_y:
-                    btn_guardar = st.form_submit_button(
-                        "✅ Confirmar Recepción",
-                        type="primary",
-                        use_container_width=True
-                    )
-                
-                if btn_guardar and uploaded_file is None:
-                    st.error("La foto del equipo es obligatoria.")
-                elif btn_guardar:
-                    try:
-                        # 1) Foto obligatoria -> Storage; 2) una sola transacción en la BD
-                        foto_ruta = subir_foto_recepcion(codigo_equipo, uploaded_file)
-                        resultado = registrar_recepcion(codigo_equipo, estado_fis, horometro, obs, foto_ruta)
-                        ubic_final = "En revisión (decide el Jefe)" if resultado["requiere_revision"] else "Disponible en patio"
-                        contrato_txt = f"Contrato {resultado['contrato_cerrado']} cerrado." if resultado.get("contrato_cerrado") else "Sin contrato vigente asociado."
-                        
-                        st.markdown(f"""
-                        <div class="alert-box success">
-                            <strong>✅ Recepción exitosa</strong>
-                            <p>El equipo <strong>{codigo_equipo}</strong> ha sido registrado correctamente.</p>
-                            <p>Ubicación actualizada a: <strong>{ubic_final}</strong> · {contrato_txt}</p>
-                            <p>🔢 Horómetro: <strong>{horometro} h</strong></p>
-                        </div>
-                        """, unsafe_allow_html=True)
-                        
-                        st.balloons()
-                        
-                    except Exception as e:
-                        st.markdown(f"""
-                        <div class="alert-box">
-                            <strong> Error al guardar</strong>
-                            <p>{str(e)}</p>
-                        </div>
-                        """, unsafe_allow_html=True)
-    
-    # ==================== OTRAS PÁGINAS (Placeholder) ====================
-    else:
-        st.markdown(f"""
-        <div class="main-header">
-            <h1>{page}</h1>
-            <p>Esta funcionalidad estará disponible próximamente</p>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        st.info("Esta sección está en desarrollo. Por ahora, el sistema cuenta con:\n- ✅ Login funcional con Supabase Auth\n- ✅ Panel de inicio con métricas\n- ✅ Recepción de equipos completa")
+
+# ------------------------------------------------------------------ pantalla activa
+def encabezado(titulo: str, en_vivo: bool) -> None:
+    u = st.session_state["usuario"]
+    estado = (f'<span style="color:var(--v)">●</span> En vivo · se actualiza cada 30 s · última {ahora().strftime("%H:%M:%S")}'
+              if en_vivo else '<span style="color:var(--v)">●</span> Conectado · se guarda al instante')
+    html(f'<div class="top"><div><div class="m">Hola, {esc(u["nombre"])} · {"Gerencia" if u["jefe"] else "Operaciones"}</div><h1>{esc(titulo)}</h1></div>'
+         f'<div><span class="pill">{esc(clima.texto())}</span><span class="pill">{estado}</span></div></div>')
+
+
+def _dibujar(en_vivo: bool) -> None:
+    vista = st.session_state.get("vista", "inicio")
+    encabezado(nav.TITULOS[vista], en_vivo)
+    if vista in nav.SOLO_JEFE and not st.session_state["usuario"]["jefe"]:
+        from modulos._base import solo_gerencia
+        solo_gerencia()
+        return
+    try:
+        importlib.import_module(f"modulos.{vista}").render()
+    except Exception as e:  # noqa: BLE001
+        st.error(f"No se pudo mostrar esta pantalla: {db.mensaje_error(e)}")
+        with st.expander("Detalle técnico"):
+            st.exception(e)
+
+
+@st.fragment(run_every=REFRESCO)
+def _vista_viva() -> None:
+    _dibujar(True)
+
+
+def _vista_estatica() -> None:
+    _dibujar(False)
+
+
+# ------------------------------------------------------------------ arranque
+if "usuario" not in st.session_state:
+    pantalla_login()
+    st.stop()
+
+st.session_state.setdefault("vista", "inicio")
+barra_lateral()
+vista_actual = st.session_state["vista"]
+theme.aplicar(activo=vista_actual)
+html(f'<img class="logo" src="{LOGO}" alt="">')
+en_vivo = bool(getattr(importlib.import_module(f"modulos.{vista_actual}"), "LIVE", False))
+(_vista_viva if en_vivo else _vista_estatica)()
