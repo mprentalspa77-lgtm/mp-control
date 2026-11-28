@@ -8,28 +8,22 @@ registrando el dato en el momento en que ocurre. Proyecto Integrador Transversal
 ## Estructura
 | Carpeta / archivo | Contenido |
 |---|---|
-| `app.py`, `db_manager.py` | Aplicación Streamlit y acceso a Supabase |
-| `database/mp_control_supabase_schema.sql` | Tablas, restricciones, triggers, vistas y RLS (ejecutar 1.º) |
-| `database/mp_control_funciones_app.sql` | Función `registrar_recepcion` y bucket de fotos (ejecutar 2.º) |
-| `database/mp_control_supabase_seed_demo.sql` | Datos de demostración (ejecutar 3.º) |
-| `docs/` | Informe, diccionario maestro, BPMN, bitácora |
+| `app.py` | Arranque: acceso, menú de 16 pantallas, refresco automático cada 30 s |
+| `core/` | Conexión a Supabase, login, reglas de negocio, clima y tema visual |
+| `modulos/` | Una pantalla por archivo (ver `docs/FLUJO_DE_TRABAJO.md`) |
+| `database/` | SQL de Supabase: esquema, funciones, cambios del Hito final, vistas de Looker y datos de demostración (orden en `docs/FLUJO_DE_TRABAJO.md`) |
+| `static/` | Logo |
+| `docs/` | Informe, diccionario maestro, BPMN, bitácora y flujo de trabajo del equipo |
 | `design/figma.md` | Enlace al prototipo |
 
 ## Puesta en marcha
-1. Crear un proyecto en Supabase y ejecutar los tres `.sql` de `database/` en el SQL Editor, en el orden indicado.
-2. En *Authentication → Users* crear los usuarios y enlazar cada `auth_uid` en la tabla `usuarios`
-   (el correo debe coincidir con `usuario@mprental.cl`, formato que usa el login).
-3. Copiar `.streamlit/secrets.toml.example` a `.streamlit/secrets.toml` y completar URL y anon key.
+1. Crear un proyecto en Supabase y ejecutar los `.sql` de `database/` en el SQL Editor, en el orden indicado en `docs/FLUJO_DE_TRABAJO.md`.
+2. En *Authentication → Users* crear cada usuario como `usuario@mprental.cl` y enlazar su `auth_uid` en la tabla `usuarios`.
+3. Copiar `.streamlit/secrets.toml.example` a `.streamlit/secrets.toml` y completar URL y key publishable.
 4. `pip install -r requirements.txt` y `streamlit run app.py`.
 
-## Funcionalidades del Hito intermedio
-- Login con Supabase Auth y perfiles Jefe / Operario (RLS en la base de datos).
-- Inicio con métricas reales y alertas (equipos en patio sin registro, en revisión).
-- Recepción de equipos: foto obligatoria, estado físico por lista cerrada, horómetro; en una transacción guarda la
-  recepción, actualiza el equipo (a *revisión* si el estado indica daño), cierra el contrato vigente y deja bitácora.
-
-## Pendiente para el Hito final
-Salidas y contratos, mantenciones, flota, decisiones pendientes, uso de repuestos y compras; carga desde Google Sheets;
-dashboard en Looker Studio; manual de usuario; traspaso de cuentas a la empresa.
+## Datos en tiempo real
+Las pantallas de consulta vuelven a leer Supabase cada 30 segundos mientras están abiertas. Google Sheets se usa para
+importar y exportar planillas (mismas columnas y mismas reglas que los formularios); el dashboard de gestión se construye en Looker Studio sobre vistas de solo lectura de Supabase (`docs/LOOKER_STUDIO.md`). Los indicadores están definidos en `docs/INDICADORES.md`.
 
 > Nunca subir claves ni `secrets.toml` al repositorio.
