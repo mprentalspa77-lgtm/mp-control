@@ -16,11 +16,12 @@ header[data-testid="stHeader"]{background:transparent}
 section[data-testid="stSidebar"]{background:#070F26;border-right:1px solid rgba(243,238,227,.1);width:270px!important}
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding:14px 12px 22px!important}
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:2px}
-.brand{display:block;width:100%;max-width:190px;margin:0 auto 4px;pointer-events:none}
-.lab{font:700 11px Manrope;letter-spacing:.14em;color:#8794B8;margin:18px 12px 6px}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button{width:100%;justify-content:flex-start;text-align:left;gap:10px;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#C9D1E6;font:500 14px Manrope,sans-serif;min-height:0;box-shadow:none}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p{font:500 14px Manrope,sans-serif;display:flex;align-items:center;gap:10px;margin:0}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p:before{content:"";width:8px;height:8px;border-radius:2px;background:var(--au);flex:none}
+.brand{display:block;width:100%;max-width:190px;margin:4px auto 10px;pointer-events:none}
+.lab{font:700 11px Manrope;letter-spacing:.14em;color:#8794B8;margin:22px 12px 6px}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button{width:100%;display:flex;justify-content:flex-start;text-align:left;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#C9D1E6;min-height:0;box-shadow:none}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button [data-testid="stMarkdownContainer"]{width:100%;text-align:left}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p{font:500 14px Manrope,sans-serif;display:block;text-align:left;margin:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p:before{content:"";display:inline-block;vertical-align:middle;width:8px;height:8px;border-radius:2px;background:var(--au);margin-right:10px}
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:hover{background:var(--pn2);color:var(--tx);border:0}
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:focus-visible{outline:2px solid var(--au);outline-offset:2px}
 

@@ -2,11 +2,11 @@
 Estructura: core/ (conexión, login, reglas y tema) · modulos/ (una pantalla por archivo) · database/ (SQL de Supabase)."""
 import importlib
 import streamlit as st
-from core import auth, calculos, clima, db, nav, theme
+from core import assets, auth, calculos, clima, db, nav, theme
 from core.ui import html, esc, ahora
 
 st.set_page_config(page_title="MP Control · MP Rental SpA", page_icon="static/logo.webp", layout="wide", initial_sidebar_state="expanded")
-LOGO = "/app/static/logo.webp"
+LOGO = assets.logo_uri()
 REFRESCO = "30s"  # la app vuelve a leer Supabase cada 30 segundos mientras está abierta
 
 

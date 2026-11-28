@@ -13,18 +13,20 @@ def _wmo(c: int) -> str:
 
 @st.cache_data(ttl=900, show_spinner=False)
 def _consultar(lat: str, lon: str):
+    """Si falla lanza la excepción: así Streamlit NO guarda el fallo en memoria y reintenta en la próxima carga."""
     url = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
            "&current=temperature_2m,weather_code&timezone=America%2FSantiago")
-    try:
-        with urllib.request.urlopen(url, timeout=6) as r:
-            j = json.load(r)
-        return round(j["current"]["temperature_2m"]), _wmo(int(j["current"]["weather_code"]))
-    except Exception:  # noqa: BLE001
-        return None
+    req = urllib.request.Request(url, headers={"User-Agent": "MPControl/1.0"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        j = json.load(r)
+    return round(j["current"]["temperature_2m"]), _wmo(int(j["current"]["weather_code"]))
 
 
 def texto() -> str:
     cfg = db.config()
     ciudad = cfg.get("ciudad_clima", "Coquimbo")
-    dato = _consultar(cfg.get("latitud", "-29.95"), cfg.get("longitud", "-71.34"))
-    return f"{ciudad} · {dato[0]}° · {dato[1]}" if dato else f"{ciudad} · sin conexión"
+    try:
+        t, estado = _consultar(str(cfg.get("latitud", "-29.95")).strip(), str(cfg.get("longitud", "-71.34")).strip())
+        return f"{ciudad} · {t}° · {estado}"
+    except Exception:  # noqa: BLE001
+        return f"{ciudad} · sin conexión"
