@@ -14,15 +14,20 @@ header[data-testid="stHeader"]{background:transparent}
 .block-container{padding:26px 34px 80px!important;max-width:100%!important}
 
 /* ---- barra lateral ---- */
-section[data-testid="stSidebar"]{background:#070F26;border-right:1px solid rgba(243,238,227,.1);width:270px!important}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding:14px 12px 22px!important}
+section[data-testid="stSidebar"]{background:#070F26;border-right:1px solid rgba(243,238,227,.1);width:300px!important;min-width:300px!important}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding:10px 14px 22px!important}
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:2px}
-.brand{display:block;width:100%;max-width:190px;margin:4px auto 10px;pointer-events:none}
-.lab{font:700 11px Manrope;letter-spacing:.14em;color:#8794B8;margin:22px 12px 6px}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button{width:100%;display:flex;justify-content:flex-start;text-align:left;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#C9D1E6;min-height:0;box-shadow:none}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button [data-testid="stMarkdownContainer"]{width:100%;text-align:left}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p{font:500 14px Manrope,sans-serif;display:block;text-align:left;margin:0;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p:before{content:"";display:inline-block;vertical-align:middle;width:8px;height:8px;border-radius:2px;background:var(--au);margin-right:10px}
+.brand{display:block;width:100%;max-width:200px;height:auto;margin:0 auto 26px;pointer-events:none}
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"]{height:2.2rem;min-height:0;padding:0 8px}
+.lab{display:flex;align-items:flex-end;height:44px;box-sizing:border-box;font:700 11px Manrope,sans-serif;letter-spacing:.14em;color:#8794B8;padding:0 12px 11px;margin:0;line-height:1;position:relative;z-index:1}
+/* Cada botón de Streamlit trae 2 capas internas con justify-content:center: hay que alinear las tres a la izquierda */
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button{width:100%;display:flex!important;justify-content:flex-start!important;text-align:left!important;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#C9D1E6;min-height:0;box-shadow:none}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button>div,section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button>div>span{width:100%;justify-content:flex-start!important;margin:0!important}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button [data-testid="stMarkdownContainer"]{width:100%;text-align:left!important}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p{font:500 14px Manrope,sans-serif;display:flex;align-items:center;gap:10px;width:100%;margin:0;text-align:left;white-space:normal;line-height:1.25}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p:before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--au)}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p>span{margin-left:auto;flex:none;background:var(--r);border-radius:999px;padding:1px 9px;font-size:12px;line-height:1.5}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p>span,section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button p>span *{color:#0B1736!important;font-weight:700}
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:hover{background:var(--pn2);color:var(--tx);border:0}
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:focus-visible{outline:2px solid var(--au);outline-offset:2px}
 
@@ -30,7 +35,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:foc
 .card,[class*="st-key-card"]{background:var(--pn);border:1px solid rgba(243,238,227,.12);border-radius:16px;padding:20px}
 .st-key-card_dinero{background:linear-gradient(120deg,#1B2F63,#12214A)}
 .card h3,[class*="st-key-card"] h3{font-size:18px;margin:0 0 6px}
-.tag{font:700 11px Manrope;padding:3px 8px;border-radius:6px;color:var(--bg);white-space:nowrap;display:inline-block}
+.tag{font:700 11px Manrope,sans-serif;padding:3px 8px;border-radius:6px;color:var(--bg);white-space:nowrap;display:inline-block}
 .bar{height:10px;border-radius:5px;background:var(--pn2);position:relative}.bar i{display:block;height:100%;border-radius:5px}.bar b{position:absolute;top:-3px;width:2px;height:16px;background:var(--tx)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(243,238,227,.1)}
 .pill{background:var(--pn);border:1px solid rgba(243,238,227,.12);border-radius:12px;padding:9px 14px;font-size:13px;display:inline-block;margin-left:8px}
@@ -39,7 +44,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:foc
 .help{font-size:12px;color:var(--mu);margin:4px 0 14px;line-height:1.5}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:6px 0 16px}
 .kpi{background:var(--pn2);border-radius:12px;padding:14px 16px}.kpi span{font-size:12px;color:var(--mu)}.kpi b{display:block;font:700 26px Sora,sans-serif;margin-top:4px}
-.logo{position:fixed;right:20px;bottom:12px;width:140px;pointer-events:none;opacity:.5;z-index:0}
+.logo{position:fixed;right:18px;bottom:10px;width:110px;pointer-events:none;opacity:.35;z-index:0}
 
 /* ---- botones y campos ---- */
 .stApp button[data-testid="stBaseButton-primary"],.stApp button[data-testid="stBaseButton-primaryFormSubmit"],.stApp button[data-testid="stBaseButton-secondaryFormSubmit"]{border:0;border-radius:10px;padding:10px 16px;font:700 14px Manrope,sans-serif;background:var(--au);color:var(--bg);transition:background .2s,transform .2s}

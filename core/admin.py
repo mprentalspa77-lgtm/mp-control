@@ -52,11 +52,36 @@ def crear_usuario(usuario: str, nombre: str, correo_contacto: str, rol: str = "O
     return clave
 
 
-def cambiar_clave(usuario: str) -> str:
-    fila = db.tabla("usuarios", "usuario,auth_uid", filtros={"usuario": usuario}, ttl=0)
-    if not fila or not fila[0].get("auth_uid"):
-        raise ValueError("La cuenta no está enlazada a Supabase Auth.")
-    clave = clave_temporal()
-    _admin().auth.admin.update_user_by_id(fila[0]["auth_uid"], {"password": clave})
-    db.bitacora("Acceso", "Cambió contraseña", usuario)
-    return clave
+def _buscar_uid(adm, email: str):
+    """Busca en Supabase Auth una cuenta ya existente con ese correo (por si se creó a mano en el panel)."""
+    try:
+        for u in adm.auth.admin.list_users():
+            if (getattr(u, "email", "") or "").lower() == email.lower():
+                return u.id
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def cambiar_clave(usuario: str) -> tuple[str, bool]:
+    """Genera una contraseña nueva y la guarda en Supabase Auth. Si la cuenta aún no tiene acceso (no está enlazada),
+    la crea o la enlaza. Devuelve (contraseña, True si hubo que crear/enlazar el acceso)."""
+    fila = db.tabla("usuarios", "usuario,nombre,correo,auth_uid", filtros={"usuario": usuario}, ttl=0)
+    if not fila:
+        raise ValueError("La cuenta no existe.")
+    clave, adm, email = clave_temporal(), _admin(), usuario + auth.DOMINIO
+    uid = fila[0].get("auth_uid")
+    if uid:
+        adm.auth.admin.update_user_by_id(str(uid), {"password": clave})
+        db.bitacora("Acceso", "Cambió contraseña", usuario)
+        return clave, False
+    try:
+        uid = adm.auth.admin.create_user({"email": email, "password": clave, "email_confirm": True}).user.id
+    except Exception:  # noqa: BLE001  (ya existía en Auth sin estar enlazada)
+        uid = _buscar_uid(adm, email)
+        if not uid:
+            raise
+        adm.auth.admin.update_user_by_id(str(uid), {"password": clave, "email_confirm": True})
+    db.actualizar("usuarios", {"auth_uid": str(uid)}, "usuario", usuario)
+    db.bitacora("Acceso", "Creó acceso", usuario)
+    return clave, True

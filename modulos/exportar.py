@@ -1,34 +1,13 @@
 """Exportar a Excel (salida) y Cargar planilla (entrada). Mismas columnas en los dos sentidos y mismas reglas que los formularios."""
+import io
 import urllib.request
 import pandas as pd
 import streamlit as st
-from core import calculos as c, db, planillas as pl
-from core.ui import html, ahora, a_fecha
+from core import calculos as c, db, planillas as pl, reportes
+from core.ui import html, esc, ahora
+from modulos._comun import MIME_XLSX, boton_exportar
 
 LIVE = False
-
-SOLO_GERENCIA = {"Informe mensual de costos", "Compras", "Bitácora de cambios"}
-PRECIOS = ("precio_unitario_clp", "tarifa_diaria_clp", "valor_en_stock_clp", "costo_clp")
-
-
-SIMPLES = {  # reporte -> (nombre de hoja, tabla o vista, parámetros de lectura)
-    "Flota": ("Flota", "equipos", {}), "Contratos": ("Contratos", "vista_contratos", {}), "Recepciones": ("Recepciones", "recepciones", {}),
-    "Órdenes de trabajo": ("Ordenes_Trabajo", "ordenes_trabajo", {}), "Inventario": ("Inventario", "vista_inventario", {}),
-    "Uso de repuestos": ("Uso_Repuestos", "uso_repuestos", {}), "Canibalizaciones": ("Canibalizaciones", "canibalizaciones", {}),
-    "Compras": ("Compras", "compras", {}), "Bitácora de cambios": ("Bitacora", "bitacora", {"orden": "fecha_hora", "desc": True, "limite": 2000}),
-}
-
-
-def _hojas(reporte: str, jefe: bool, mes: int | None) -> dict[str, pd.DataFrame]:
-    if reporte == "Informe mensual de costos":
-        out = {}
-        for hoja, vista in [("Gasto_por_equipo", "rep_gasto_mensual_equipo"), ("Gasto_por_repuesto", "rep_gasto_mensual_repuesto"),
-                            ("Mantenciones", "rep_mantenciones_mes"), ("Compras_por_origen", "rep_compras_mes_origen")]:
-            df = pl.a_dataframe(db.tabla(vista))
-            out[hoja] = df[df["mes_clave"] == mes] if len(df) and mes else df
-        return out
-    hoja, tabla, extra = SIMPLES[reporte]
-    return {hoja: pl.a_dataframe(db.tabla(tabla, **extra), quitar=() if jefe else PRECIOS)}
 
 
 def _catalogos(d) -> pl.Catalogos:
@@ -52,31 +31,20 @@ def _catalogos(d) -> pl.Catalogos:
 
 
 def _descargar(jefe: bool) -> None:
-    with st.container(key="card_descarga"):
-        html('<h3>Descargar un reporte</h3><p class="help">Elige qué descargar. Las hojas de Recepciones, Uso_Repuestos y Compras tienen las mismas columnas que la carga de planilla.</p>')
-        opciones = ["Flota", "Contratos", "Recepciones", "Órdenes de trabajo", "Inventario", "Uso de repuestos", "Canibalizaciones", "Informe mensual de costos", "Compras", "Bitácora de cambios"]
-        reporte = st.selectbox("Reporte", opciones, key="exp_reporte")
-        if reporte in SOLO_GERENCIA and not jefe:
-            st.warning("Esta exportación es solo para gerencia (contiene datos financieros o de control).")
-            return
-        mes = None
-        if reporte == "Informe mensual de costos":
-            meses = sorted({r["mes_clave"] for r in db.tabla("rep_gasto_mensual_equipo")} | {r["mes_clave"] for r in db.tabla("rep_compras_mes_origen")}, reverse=True)
-            if not meses:
-                st.info("Aún no hay movimientos para armar el informe mensual.")
-                return
-            mes = st.selectbox("Mes", meses, format_func=lambda m: f"{str(m)[4:]}-{str(m)[:4]}", key="exp_mes")
-        if st.button("Preparar archivo", type="primary", key="exp_preparar"):
-            try:
-                hojas = _hojas(reporte, jefe, mes)
-                st.session_state["exp_archivo"] = (reporte, pl.construir_excel(hojas), sum(len(h) for h in hojas.values()))
-                db.bitacora("Exportación", f"Exportó {reporte}", "")
-            except Exception as e:  # noqa: BLE001
-                st.error(f"No se pudo preparar el archivo: {db.mensaje_error(e)}")
-        if st.session_state.get("exp_archivo") and st.session_state["exp_archivo"][0] == reporte:
-            _, datos, filas = st.session_state["exp_archivo"]
-            st.download_button(f"Descargar Excel ({filas} filas)", datos, file_name=f"MP_Control_{reporte.replace(' ', '_')}_{ahora().strftime('%Y%m%d')}.xlsx",
-                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="exp_descarga")
+    with st.container(key="card_exp_top"):
+        html('<h3>Exportar a Excel</h3><p class="help">Descarga los datos de la app en archivos .xlsx, que abren Excel, Google Sheets o LibreOffice. Cada descarga queda registrada en la bitácora. '
+             'No se exportan contraseñas ni credenciales. Los operarios tienen su propio botón en cada pantalla, sin montos en pesos.</p>')
+        st.download_button("⬇ Descargar libro completo (todas las hojas)", lambda: reportes.libro_completo(jefe), file_name=f"MP_Control_libro_completo_{ahora().strftime('%Y%m%d')}.xlsx",
+                           mime=MIME_XLSX, type="primary", key="exp_libro", on_click=lambda: db.bitacora("Exportación", "Exportó el libro completo", ""))
+    st.write("")
+    claves = [k for k, (_, _, solo) in reportes.REPORTES.items() if jefe or not solo]
+    for i in range(0, len(claves), 5):
+        cols = st.columns(5)
+        for col, clave in zip(cols, claves[i:i + 5]):
+            titulo, desc, _ = reportes.REPORTES[clave]
+            with col.container(key=f"card_exp_{clave}"):
+                html(f'<h3 style="font-size:16px">{esc(titulo)}</h3><p class="help" style="min-height:92px">{esc(desc)}</p>')
+                boton_exportar(clave, key=f"expc_{clave}")
 
 
 def _guardar(filas: list[pl.Fila]) -> tuple[int, list[str]]:

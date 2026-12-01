@@ -22,11 +22,8 @@ def iniciar_sesion(usuario: str, clave: str) -> tuple[bool, str]:
     sb = db.cliente()
     try:
         res = sb.auth.sign_in_with_password({"email": usuario + DOMINIO, "password": clave})
-    except Exception as e:  # noqa: BLE001
-        t = str(e).lower()
-        if "invalid login credentials" in t or "invalid_credentials" in t:
-            return False, "Usuario o contraseña incorrectos. Revisa los datos o solicita acceso."
-        return False, f"No se pudo conectar con Supabase ({type(e).__name__}: {str(e)[:160]}). Revisa los Secrets de Streamlit."
+    except Exception:  # noqa: BLE001
+        return False, "Usuario o contraseña incorrectos. Revisa los datos o solicita acceso."
     fila = sb.table("usuarios").select("usuario,nombre,rol,activo").eq("auth_uid", res.user.id).execute().data
     if not fila:
         sb.auth.sign_out()

@@ -89,7 +89,7 @@ def proxima_mantencion(d: Datos, f: dict) -> dict:
         estado, color = "PRÓXIMA", A
     else:
         estado, color = "AL DÍA", V
-    return {"hs": hs, "est": est, "n1": n1, "resto": resto, "desde": desde, "estado": estado, "color": color}
+    return {"hs": hs, "est": est, "n1": n1, "n2": hs + 2 * intervalo, "resto": resto, "desde": desde, "estado": estado, "color": color}
 
 
 def ot_preventiva_abierta(d: Datos, codigo: str):

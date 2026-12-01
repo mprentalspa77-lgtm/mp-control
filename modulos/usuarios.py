@@ -54,33 +54,48 @@ def _cuentas() -> None:
     yo = st.session_state["usuario"]["usuario"]
     usuarios = db.tabla("usuarios", orden="usuario", ttl=0)
     with st.container(key="card_cuentas"):
-        html('<h3>Cuentas</h3><p class="help">Cambiar la contraseña genera una nueva automáticamente y la guarda en Supabase. Desactivar una cuenta impide ingresar, sin borrar su historial.</p>')
+        html('<h3>Cuentas</h3><p class="help">Cambiar la contraseña genera una nueva automáticamente y la guarda en Supabase (si la cuenta aún no tenía acceso, lo crea). '
+             'Desactivar una cuenta impide ingresar, sin borrar su historial.</p>')
         st.dataframe(pd.DataFrame([{"Usuario": u["usuario"], "Nombre": u["nombre"], "Perfil": u["rol"], "Activa": u["activo"],
+                                    "Acceso": "Con acceso" if u.get("auth_uid") else "Sin acceso (generar contraseña)",
                                     "Baja": a_fecha(u["fecha_baja"]).strftime("%d-%m-%Y") if u.get("fecha_baja") else "—"} for u in usuarios]),
                      width="stretch", hide_index=True)
         elegido = st.selectbox("Cuenta", [u["usuario"] for u in usuarios], index=None, placeholder="— Elige una cuenta —", key="cta_sel")
         if not elegido:
             return
         u = next(x for x in usuarios if x["usuario"] == elegido)
-        a, b = st.columns(2)
-        if a.button("Cambiar contraseña", key="cta_clave", disabled=not admin.disponible() or u["activo"] != "Sí"):
+        a, b, c1 = st.columns(3)
+        etiqueta = "Cambiar contraseña" if u.get("auth_uid") else "Crear acceso y contraseña"
+        if a.button(etiqueta, key="cta_clave", disabled=not admin.disponible() or u["activo"] != "Sí", width="stretch"):
             try:
-                clave = admin.cambiar_clave(elegido)
-                st.session_state["cred_nueva"] = {"titulo": f"Nueva contraseña para {u['nombre']}.", "usuario": elegido, "clave": clave}
+                clave, nuevo = admin.cambiar_clave(elegido)
+                st.session_state["cred_nueva"] = {"titulo": (f"Acceso creado para {u['nombre']}." if nuevo else f"Nueva contraseña para {u['nombre']}."), "usuario": elegido, "clave": clave}
                 st.rerun()
             except Exception as e:  # noqa: BLE001
                 st.error(f"No se pudo cambiar la contraseña: {db.mensaje_error(e)}")
         if u["activo"] == "Sí":
-            if b.button("Desactivar cuenta", key="cta_baja", disabled=elegido == yo):
-                db.actualizar("usuarios", {"activo": "No", "fecha_baja": datetime.now(timezone.utc).isoformat()}, "usuario", elegido)
-                db.bitacora("Acceso", "Desactivó cuenta", elegido)
-                st.rerun()
-        elif b.button("Reactivar cuenta", key="cta_alta"):
+            if b.button("Desactivar cuenta", key="cta_baja", disabled=elegido == yo, width="stretch"):
+                try:
+                    db.actualizar("usuarios", {"activo": "No", "fecha_baja": datetime.now(timezone.utc).isoformat()}, "usuario", elegido)
+                    db.bitacora("Acceso", "Desactivó cuenta", elegido)
+                    st.rerun()
+                except Exception as e:  # noqa: BLE001
+                    st.error(db.mensaje_error(e))
+        elif b.button("Reactivar cuenta", key="cta_alta", width="stretch"):
             db.actualizar("usuarios", {"activo": "Sí", "fecha_baja": None}, "usuario", elegido)
             db.bitacora("Acceso", "Reactivó cuenta", elegido)
             st.rerun()
         if elegido == yo:
-            st.caption("No puedes desactivar tu propia cuenta.")
+            st.caption("No puedes desactivar ni cambiar el perfil de tu propia cuenta.")
+        st.markdown("**Cambiar perfil**")
+        nuevo_rol = st.selectbox("Perfil", ["Operario", "Jefe"], index=0 if u["rol"] == "Operario" else 1, key=f"cta_rol_{elegido}", disabled=elegido == yo)
+        if c1.button("Guardar perfil", key="cta_rol_ok", disabled=elegido == yo or nuevo_rol == u["rol"], width="stretch"):
+            try:
+                db.actualizar("usuarios", {"rol": nuevo_rol}, "usuario", elegido)
+                db.bitacora("Acceso", "Cambió perfil", f"{elegido}: {u['rol']} → {nuevo_rol}")
+                st.rerun()
+            except Exception as e:  # noqa: BLE001
+                st.error(db.mensaje_error(e))
 
 
 def render() -> None:
