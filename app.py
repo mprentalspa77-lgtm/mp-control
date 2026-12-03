@@ -2,7 +2,7 @@
 Estructura: core/ (conexión, login, reglas y tema) · modulos/ (una pantalla por archivo) · database/ (SQL de Supabase)."""
 import importlib
 import streamlit as st
-from core import assets, auth, calculos, clima, db, nav, theme
+from core import assets, auth, calculos, clima, db, fotos, nav, theme
 from core.ui import html, esc, ahora
 
 st.set_page_config(page_title="MP Control · MP Rental SpA", page_icon="static/logo.webp", layout="wide", initial_sidebar_state="expanded")
@@ -115,6 +115,7 @@ if "usuario" not in st.session_state:
     st.stop()
 
 st.session_state.setdefault("vista", "inicio")
+fotos.limpieza_automatica()   # borra fotos vencidas (1 vez al día, sin interrumpir)
 barra_lateral()
 vista_actual = st.session_state["vista"]
 theme.aplicar(activo=vista_actual)

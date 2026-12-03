@@ -12,7 +12,7 @@ MODULOS = ["Acceso", "Recepción", "Bodega", "Compras", "Mantención", "Contrato
 
 def render() -> None:
     pie_exportar("bitacora")
-    t1, t2 = st.tabs(["Quién hizo qué", "Cambios en los datos"])
+    t1, t2, t3 = st.tabs(["Quién hizo qué", "Cambios en los datos", "Cargas de planilla"])
     with t1:
         filas = db.tabla("bitacora", orden="fecha_hora", desc=True, limite=2000, ttl=5)
         usuarios = sorted({f["usuario"] for f in filas if f.get("usuario")})
@@ -42,5 +42,13 @@ def render() -> None:
                                     "Registro": h["id_registro"], "Operación": h["operacion"], "Qué cambió": legible(h)} for h in vis]), width="stretch", hide_index=True)
         if not vis:
             st.caption("Aún no hay cambios de datos registrados.")
-
-
+    with t3:
+        html('<p class="help">Cada carga de planilla deja su registro: quién la hizo, qué archivo era y cuántas filas se guardaron o se rechazaron.</p>')
+        try:
+            cargas = db.tabla("cargas_planilla", orden="fecha_hora", desc=True, limite=200, ttl=5)
+        except Exception:  # noqa: BLE001
+            cargas = []
+        st.dataframe(pd.DataFrame([{"Fecha": a_fecha(k["fecha_hora"]).strftime("%d-%m-%Y %H:%M"), "Usuario": k["usuario"], "Archivo": k["archivo"], "Filas leídas": k["filas_leidas"],
+                                    "Guardadas": k["filas_guardadas"], "Con error": k["filas_con_error"], "Detalle": k.get("detalle") or ""} for k in cargas]), width="stretch", hide_index=True)
+        if not cargas:
+            st.caption("Aún no se han cargado planillas.")

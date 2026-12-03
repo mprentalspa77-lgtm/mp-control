@@ -21,6 +21,11 @@ def _admin():
     return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_SERVICE_KEY"])
 
 
+def cliente_sistema():
+    """Cliente con la clave de servicio para TAREAS AUTOMÁTICAS del sistema (hoy: borrar fotos antiguas). No se expone a ningún usuario."""
+    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_SERVICE_KEY"])
+
+
 def clave_temporal(largo: int = 10) -> str:
     """Contraseña aleatoria fácil de dictar (sin letras ni números que se confunden)."""
     while True:

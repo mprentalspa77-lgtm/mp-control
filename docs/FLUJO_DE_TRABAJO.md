@@ -25,8 +25,17 @@ Las 16 pantallas del menú están construidas y probadas. Pendiente para el cier
 eliminación de registros con aprobación del jefe (hoy se corrige con «Editar», que deja quién y cuándo) y revisión final con el socio.
 
 ## Orden de los archivos SQL en Supabase
-1. `mp_control_supabase_schema.sql` 2. `mp_control_funciones_app.sql` 3. `mp_control_cambios_hito3.sql` 4. `mp_control_cambios_hito3b.sql` 5. `mp_control_looker.sql` (dashboard)
-6. `mp_control_supabase_seed_demo.sql` solo para datos de ejemplo (borra y recarga los datos de demo: si se vuelve a ejecutar hay que enlazar de nuevo `auth_uid`).
+1. `mp_control_supabase_schema.sql` 2. `mp_control_funciones_app.sql` 3. `mp_control_cambios_hito3.sql` 4. `mp_control_cambios_hito3b.sql` 5. `mp_control_cambios_hito3c.sql` 6. `mp_control_looker.sql` (dashboard, ver `docs/LOOKER_STUDIO.md`)
+7. `mp_control_supabase_seed_demo.sql` solo para datos de ejemplo (borra y recarga los datos de demo: si se vuelve a ejecutar hay que enlazar de nuevo `auth_uid`).
+
+## Reglas de las planillas
+- Lo que se ingresa en los formularios ya está guardado en Supabase: **no se vuelve a cargar por planilla**.
+- Exportar a Excel genera copias de **solo lectura** (respaldo e informes). Un archivo exportado no se puede volver a cargar (se rechaza como «ya existe»).
+- Cargar planilla es solo para gerencia, con revisión fila por fila, detección de duplicados, tope de 300 filas, confirmación escribiendo CARGAR e informe de la carga.
+- La app **no escribe en Google Sheets**; la planilla de Google solo se lee cuando se pulsa el botón de lectura.
+
+## Fotos
+Se comprimen y se borran solas a los 14 días: ver `docs/FOTOS_Y_ESPACIO.md`.
 
 ## Secrets de Streamlit
 `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_KEY` (crear cuentas / cambiar contraseñas) y opcionalmente `SHEETS_URL`. Ver `.streamlit/secrets.toml.example`.

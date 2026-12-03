@@ -2,7 +2,7 @@
 from datetime import datetime, time
 import pandas as pd
 import streamlit as st
-from core import calculos as c, db, validaciones as val
+from core import calculos as c, db, fotos, validaciones as val
 from core.ui import html, esc, ahora, a_fecha, duracion, dia_corto, dinero, TZ
 
 LIVE = False  # formulario: no se refresca solo para no borrar lo que se está escribiendo
@@ -46,7 +46,7 @@ def _registrar(d, estados) -> None:
     por_codigo = {e["codigo_equipo"]: e for e in pendientes}
     izq, der = st.columns([1.3, 1])
     with izq.container(key="card_recep"):
-        html('<h3>Registrar equipo</h3><p class="help">Elige el equipo de la lista. Aparecen solo los que están fuera del taller. Foto obligatoria.</p>')
+        html('<h3>Registrar equipo</h3><p class="help">Elige el equipo de la lista. Aparecen solo los que están fuera del taller. Foto obligatoria (se comprime y se borra sola a los 14 días).</p>')
         if not pendientes:
             st.info("No hay equipos en arriendo ni en el patio esperando registro.")
             return
@@ -93,10 +93,9 @@ def _registrar(d, estados) -> None:
             for e in errores:
                 st.error(e)
             if not errores:
+                ruta = None
                 try:
-                    ext = (getattr(archivo, "name", "foto.jpg").rsplit(".", 1)[-1] or "jpg").lower()
-                    ruta = f"{codigo}/{ahora().strftime('%Y%m%d_%H%M%S')}.{ext}"
-                    db.cliente().storage.from_("recepciones").upload(ruta, archivo.getvalue(), {"content-type": archivo.type or "image/jpeg"})
+                    ruta = fotos.subir(codigo, archivo)   # se comprime y se guarda en el bucket privado
                     res = db.rpc("registrar_recepcion", {"p_codigo_equipo": codigo, "p_estado_fisico": estado, "p_horometro": ho.valor,
                                                          "p_observaciones": obs or None, "p_foto_url": ruta,
                                                          "p_fecha_llegada": llegada.isoformat() if llegada else None})
@@ -118,7 +117,9 @@ def _registrar(d, estados) -> None:
                         st.session_state["recep_aviso"] = " ".join(aviso)
                     st.rerun()
                 except Exception as e:  # noqa: BLE001
-                    st.error(f"No se pudo registrar: {db.mensaje_error(e)}")
+                    if ruta:
+                        fotos.quitar(ruta)   # no dejar una foto huérfana si el registro falló
+                    st.error(f"No se pudo registrar: {e if isinstance(e, ValueError) else db.mensaje_error(e)}")
 
     with der.container(key="card_recep_info"):
         html('<h3>Cómo funciona</h3><p class="help">Un equipo registrado a tiempo es un cobro justo y una decisión a tiempo.</p>')
@@ -163,6 +164,14 @@ def _editar(d, estados) -> None:
         base = a_fecha(f["fecha_llegada_fisica"])
         llegada = _selector_hora(f"ed_ll_{rid}", base)
         obs = st.text_area("Observaciones", value=f.get("observaciones") or "", key=f"ed_obs_{rid}")
+        if f.get("foto_url"):
+            if st.checkbox("Ver la foto de esta recepción", key=f"ed_foto_{rid}"):
+                u = fotos.url_firmada(f["foto_url"])
+                st.image(u) if u else st.warning("No se pudo abrir la foto.")
+        elif f.get("foto_eliminada_el"):
+            st.caption(f"La foto se borró el {a_fecha(f['foto_eliminada_el']).strftime('%d-%m-%Y')} para cuidar el espacio de almacenamiento.")
+        else:
+            st.caption("Este registro no tiene foto (se cargó por planilla).")
         if f.get("fecha_modificacion"):
             st.caption(f"Última modificación: {a_fecha(f['fecha_modificacion']).strftime('%d-%m-%Y %H:%M')} por {f['modificado_por']}.")
         if st.button("Guardar cambios", type="primary", key=f"ed_guardar_{rid}"):
@@ -192,11 +201,57 @@ def _editar(d, estados) -> None:
                     st.markdown(f"**{a_fecha(h['fecha_hora']).strftime('%d-%m-%Y %H:%M')}** · {h['usuario']} — {cambios or 'sin cambios de datos'}")
 
 
+def _panel_fotos() -> None:
+    from modulos._comun import flash
+    from core import admin
+    with st.container(key="card_fotos"):
+        html('<h3>Fotos y espacio</h3><p class="help">Las fotos de recepción se guardan comprimidas en un almacenamiento privado de Supabase (plan gratuito: 1 GB) y se borran solas '
+             'cuando pasan los días de retención. Así nunca se llena el espacio.</p>')
+        e = fotos.espacio()
+        mb = e["bytes"] / 1024 / 1024
+        pct = e["bytes"] / fotos.LIMITE_BYTES * 100
+        dias = db.config().get("dias_retencion_fotos", "14")
+        html('<div class="kpis">'
+             f'<div class="kpi"><span>Fotos guardadas</span><b>{e["archivos"]}</b></div>'
+             f'<div class="kpi"><span>Espacio usado</span><b>{mb:.1f} MB</b><span>{pct:.1f}% de 1 GB</span></div>'
+             f'<div class="kpi"><span>Se borran a los</span><b>{esc(dias)} días</b></div></div>')
+        if pct >= 70:
+            st.warning("Las fotos usan más del 70% del espacio: reduce los días de retención o borra las fotos antiguas ahora.")
+        nuevo = st.text_input("Días que se conserva cada foto", value=str(dias), key="fo_dias", max_chars=3)
+        a, b = st.columns(2)
+        if a.button("Guardar días de retención", key="fo_guardar"):
+            r = val.entero(nuevo, 1)
+            if not r.ok or r.valor > 90:
+                st.error("Escribe un número de días entre 1 y 90.")
+            else:
+                try:
+                    db.actualizar("config", {"valor": str(r.valor)}, "parametro", "dias_retencion_fotos")
+                    flash(f"Las fotos se conservarán {r.valor} días.")
+                    st.rerun()
+                except Exception as ex:  # noqa: BLE001
+                    st.error(db.mensaje_error(ex))
+        if b.button("Borrar ahora las fotos vencidas", key="fo_borrar", disabled=not admin.disponible()):
+            try:
+                r = fotos.limpiar()
+                db.refrescar()
+                db.bitacora("Recepción", "Borró fotos antiguas", f"{r['borradas']} foto(s) con más de {r['dias']} días (manual)")
+                flash(f"Se borraron {r['borradas']} foto(s) con más de {r['dias']} días.")
+                st.rerun()
+            except Exception as ex:  # noqa: BLE001
+                st.error(f"No se pudieron borrar: {db.mensaje_error(ex)}")
+
+
 def render() -> None:
     d = c.cargar()
+    jefe = st.session_state["usuario"]["jefe"]
     estados = {x["estado_fisico"]: x["requiere_revision"] for x in db.tabla("cat_estados_fisicos", ttl=300)}
-    t1, t2 = st.tabs(["Registrar recepción", "Registros recientes y edición"])
-    with t1:
+    from modulos._comun import mostrar_flash
+    mostrar_flash()
+    tabs = st.tabs(["Registrar recepción", "Registros recientes y edición"] + (["Fotos y espacio"] if jefe else []))
+    with tabs[0]:
         _registrar(d, estados)
-    with t2:
+    with tabs[1]:
         _editar(d, estados)
+    if jefe:
+        with tabs[2]:
+            _panel_fotos()

@@ -98,8 +98,18 @@ def _hojas(clave: str, jefe: bool) -> dict[str, pd.DataFrame]:
     raise KeyError(clave)
 
 
+def _leeme(titulo: str) -> pd.DataFrame:
+    u = st.session_state.get("usuario", {}).get("nombre", "")
+    return pd.DataFrame({"Información": [
+        f"{titulo} · copia generada por MP Control el {ahora().strftime('%d-%m-%Y %H:%M')} por {u}.",
+        "Es una copia de SOLO LECTURA (respaldo o informe). Los datos oficiales están en la base de datos; no se corrigen en este archivo.",
+        "No sirve para volver a cargar datos: las filas traen su número de registro y la carga las rechaza como «ya existe» para no duplicar.",
+        "Para cargar datos nuevos use la plantilla de «Cargar planilla» (Exportar a Excel → Cargar planilla), solo gerencia.",
+        "Lo que se ingresa en los formularios de la app ya queda guardado en la base de datos: no hace falta cargarlo de nuevo."]})
+
+
 def construir(clave: str, jefe: bool) -> bytes:
-    return pl.construir_excel(_hojas(clave, jefe))
+    return pl.construir_excel({"LEEME": _leeme(REPORTES[clave][0]), **_hojas(clave, jefe)})
 
 
 def libro_completo(jefe: bool) -> bytes:
@@ -112,7 +122,7 @@ def libro_completo(jefe: bool) -> bytes:
                 hojas[nombre[:31]] = df
         except Exception:  # noqa: BLE001  (una hoja que falle no debe tumbar todo el libro)
             continue
-    return pl.construir_excel(hojas)
+    return pl.construir_excel({"LEEME": _leeme("Libro completo"), **hojas})
 
 
 def nombre_archivo(clave: str) -> str:

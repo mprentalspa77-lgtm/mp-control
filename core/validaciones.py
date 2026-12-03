@@ -4,8 +4,8 @@ Los textos de error son los de las tablas 31 a 34 del informe."""
 from __future__ import annotations
 import re
 from dataclasses import dataclass
-from datetime import datetime
-from core.ui import TZ
+from datetime import datetime, timedelta
+from core.ui import TZ, ahora
 
 MSG_ENTERO = "Debe ser un número entero válido."
 MSG_ENTERO_0 = "Debe ser un número entero mayor o igual a 0."
@@ -46,20 +46,27 @@ def horometro(texto, minimo: int = 0) -> Resultado:
     return r
 
 
-def fecha_hora(valor) -> Resultado:
-    """Acepta dd-mm-aaaa hh:mm (formato de la planilla) o un datetime / Timestamp."""
+def fecha_hora(valor, permitir_futuro: bool = True) -> Resultado:
+    """Acepta dd-mm-aaaa hh:mm (formato de la planilla) o un datetime / Timestamp. Con permitir_futuro=False rechaza fechas que aún no ocurren."""
     if valor is None or (isinstance(valor, float) and valor != valor):
         return _mal(MSG_FECHA)
+    r = None
     if isinstance(valor, datetime) or hasattr(valor, "to_pydatetime"):
         d = valor.to_pydatetime() if hasattr(valor, "to_pydatetime") else valor
-        return _ok(d if d.tzinfo else d.replace(tzinfo=TZ))
-    t = str(valor).strip()
-    for fmt in ("%d-%m-%Y %H:%M", "%d-%m-%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return _ok(datetime.strptime(t, fmt).replace(tzinfo=TZ))
-        except ValueError:
-            continue
-    return _mal(MSG_FECHA)
+        r = d if d.tzinfo else d.replace(tzinfo=TZ)
+    else:
+        t = str(valor).strip()
+        for fmt in ("%d-%m-%Y %H:%M", "%d-%m-%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
+            try:
+                r = datetime.strptime(t, fmt).replace(tzinfo=TZ)
+                break
+            except ValueError:
+                continue
+    if r is None:
+        return _mal(MSG_FECHA)
+    if not permitir_futuro and r > ahora() + timedelta(minutes=5):
+        return _mal("La fecha no puede estar en el futuro.")
+    return _ok(r)
 
 
 def lista(valor, validos, nombre: str) -> Resultado:
