@@ -25,8 +25,8 @@ Las 16 pantallas del menú están construidas y probadas. Pendiente para el cier
 eliminación de registros con aprobación del jefe (hoy se corrige con «Editar», que deja quién y cuándo) y revisión final con el socio.
 
 ## Orden de los archivos SQL en Supabase
-1. `mp_control_supabase_schema.sql` 2. `mp_control_funciones_app.sql` 3. `mp_control_cambios_hito3.sql` 4. `mp_control_cambios_hito3b.sql` 5. `mp_control_cambios_hito3c.sql` 6. `mp_control_looker.sql` (dashboard, ver `docs/LOOKER_STUDIO.md`)
-7. `mp_control_supabase_seed_demo.sql` solo para datos de ejemplo (borra y recarga los datos de demo: si se vuelve a ejecutar hay que enlazar de nuevo `auth_uid`).
+1. `mp_control_supabase_schema.sql` 2. `mp_control_funciones_app.sql` 3. `mp_control_cambios_hito3.sql` 4. `mp_control_cambios_hito3b.sql` 5. `mp_control_cambios_hito3c.sql` 6. `mp_control_looker.sql` y 7. `mp_control_looker_global.sql` (dashboard con una sola vista, ver `docs/LOOKER_STUDIO.md`)
+8. `mp_control_supabase_seed_demo.sql` solo para datos de ejemplo (borra y recarga los datos de demo: si se vuelve a ejecutar hay que enlazar de nuevo `auth_uid`).
 
 ## Reglas de las planillas
 - Lo que se ingresa en los formularios ya está guardado en Supabase: **no se vuelve a cargar por planilla**.
