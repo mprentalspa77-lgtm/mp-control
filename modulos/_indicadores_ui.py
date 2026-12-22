@@ -24,7 +24,7 @@ def bloque_consumo() -> None:
         html('<div class="kpis">'
              + _kpi(f"Consumo de {r['mes_nombre']}", fmt(r["mes_actual"]), "mes en curso")
              + _kpi("Promedio mensual", fmt(r["promedio_3m"]), "últimos 3 meses cerrados")
-             + _kpi("Variación vs. mes anterior", "sin dato" if var is None else f"{var:+.0f}%", "sube = más desgaste o más trabajo")
+             + _kpi("Variación vs. mismos días del mes anterior", "sin dato" if var is None else f"{var:+.0f}%", "sube = más desgaste o más trabajo")
              + "</div>")
         a, b = st.columns(2)
         with a:

@@ -9,6 +9,11 @@ from core import db
 DOMINIO = "@mprental.cl"
 
 
+def perfil(rol: str) -> str:
+    """Nombre visible del perfil. En la base de datos se guarda «Jefe» u «Operario»."""
+    return {"Jefe": "Gerencia", "Operario": "Operaciones"}.get(rol, rol)
+
+
 def normalizar(usuario: str) -> str:
     u = unicodedata.normalize("NFD", usuario.strip().lower())
     u = "".join(c for c in u if unicodedata.category(c) != "Mn")

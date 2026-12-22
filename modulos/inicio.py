@@ -11,6 +11,18 @@ def render() -> None:
     jefe = st.session_state["usuario"]["jefe"]
     now = ahora()
 
+    # ---- contratos vencidos sin devolución ----
+    venc = c.contratos_vencidos(d)
+    if venc:
+        with st.container(key="card_alerta_venc"):
+            izq, der = st.columns([4, 1], vertical_alignment="center")
+            n = len(venc)
+            izq.markdown(f":red[**{n} contrato{'s' if n > 1 else ''} vencido{'s' if n > 1 else ''} sin devolución registrada**]")
+            izq.caption(" · ".join(f"{k['codigo_equipo']} ({k['cliente']}, hace {max(1, (now - a_fecha(k['termino_actual'])).days)} días)" for k in venc))
+            if der.button("Revisar contratos", key="ir_venc", type="primary", width="stretch"):
+                ir_a("contratos")
+        st.write("")
+
     # ---- aviso de mantenciones ----
     am = c.alertas_mantencion(d)
     if am:
@@ -50,15 +62,31 @@ def render() -> None:
     with col2.container(key="card_decision"):
         html('<div class="m" style="font-weight:700;letter-spacing:.08em;font-size:12px">DECISIÓN SUGERIDA</div>')
         bajos = c.bajo_minimo(d)
-        if bajos:
+        bloqueo = c.repuestos_que_bloquean(d)  # lo que hoy detiene una OT va antes que lo que solo quedará bajo mínimo
+        if bloqueo:
+            low, ot = bloqueo[0]
+            id_r, falta, hay = low["id_repuesto"], c.falta_ot(d, ot), low["stock_actual"]
+            cam = c.en_camino(d, id_r)
+            pedir = max(c.sugerido(d, low), falta - hay - cam)
+            titulo = (f"Compra {pedir} × {esc(low['nombre'].lower())}: bloquea la {esc(ot['ot'])}" if pedir > 0
+                      else f"Apura la llegada de {esc(low['nombre'].lower())}: bloquea la {esc(ot['ot'])}")
+            html(f'<h3 style="font-size:19px;margin:10px 0">{titulo}</h3>'
+                 f'<p class="m" style="line-height:1.5;margin:0">La orden {esc(ot["ot"])} ({esc(ot["codigo_equipo"])}) necesita {falta} y hoy hay {hay}'
+                 + (f'. Vienen {cam} en camino' if cam else "") + '.</p>')
+            if c.compra_pendiente(d, id_r) or pedir <= 0:
+                if st.button("Ver en Compras", key="ir_comp1", width="stretch"):
+                    ir_a("compras")
+            elif st.button("Derivar a Compras", key="ir_comp2", type="primary", width="stretch"):
+                st.session_state["compra_sugerida"] = {"id_repuesto": id_r, "cantidad": pedir, "origen": "Alerta de mínimo",
+                                                      "detalle": f"Bloquea {ot['ot']} · hay {hay} y se necesitan {falta}"}
+                ir_a("compras")
+        elif bajos:
             low = bajos[0]
             id_r, proy = low["id_repuesto"], c.proyectado(d, low)
             viernes = "viernes" if (now.weekday() + 1) % 7 < 5 else "lunes"
-            ot = next((o for o in d.ordenes if o["estado"] != "Completada" and o["id_repuesto"] == id_r and low["stock_actual"] < c.falta_ot(d, o)), None)
             cam = c.en_camino(d, id_r)
             html(f'<h3 style="font-size:19px;margin:10px 0">Compra {c.sugerido(d, low)} × {esc(low["nombre"].lower())} antes del {viernes}</h3>'
                  f'<p class="m" style="line-height:1.5;margin:0">'
-                 + (f'La orden {esc(ot["ot"])} necesita {c.falta_ot(d, ot)} y actualmente solo hay {low["stock_actual"]}. ' if ot else "")
                  + f'Hoy hay {low["stock_actual"]}, las mantenciones programadas consumirán {c.consumo_programado(d, id_r)}'
                  + (f' y vienen {cam} en camino' if cam else "")
                  + f': quedarías en {proy} con mínimo {low["stock_minimo"]}.</p>')
@@ -90,10 +118,16 @@ def render() -> None:
     st.write("")
     izq, der = st.columns(2)
     reloj = [(e, "sin", None) for e in sin] + [(e, "rev", None) for e in d.equipos if e["ubicacion"] == "revision"]
-    for r in d.recepciones[:2]:
+    # Solo se muestran como registrados los que SIGUEN en el patio o taller (no los que volvieron a salir), una vez cada uno.
+    vistos = set()
+    for r in d.recepciones:
         e = d.equipo(r["codigo_equipo"])
-        if e and e["ubicacion"] != "revision":
+        if (e and e["codigo_equipo"] not in vistos and e["ubicacion"] in ("patio-reg", "taller")
+                and not d.contrato_vigente(e["codigo_equipo"])):
+            vistos.add(e["codigo_equipo"])
             reloj.append((e, "ok", a_fecha(r["fecha_registro"])))
+            if len(vistos) == 2:
+                break
 
     with izq.container(key="card_reloj"):
         html('<h3>Reloj del patio</h3><p class="help">Rojo = urgente · ámbar = en curso · verde = al día. Siempre con texto.</p>')

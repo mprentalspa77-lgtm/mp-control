@@ -14,6 +14,9 @@ def _fila(d, o, ub) -> None:
     falta = c.falta_ot(d, o)
     marcas = ""
     if o["estado"] != "Completada":
+        atraso = c.dias_atraso_ot(o)
+        if atraso:
+            marcas += " " + tag(f"ATRASADA {atraso} DÍA{'S' if atraso > 1 else ''}", R)
         if rep and rep.get("stock_actual") is not None and rep["stock_actual"] < falta:
             marcas += " " + tag(f"FALTA REPUESTO · hay {rep['stock_actual']} y se necesitan {falta}", R)
         if e and e["ubicacion"] in ("arriendo", "patio-sin"):
@@ -45,11 +48,17 @@ def render() -> None:
         html('<h3>Órdenes de trabajo</h3><p class="help">Una orden se crea, se inicia cuando el equipo entra al taller y se termina al cerrar el trabajo. Avisa si falta un repuesto.</p>')
         grupos = {"Programadas": [o for o in d.ordenes if o["estado"] == "Programada"], "En curso": [o for o in d.ordenes if o["estado"] == "En curso"],
                   "Completadas": sorted([o for o in d.ordenes if o["estado"] == "Completada"], key=lambda o: o["fecha_termino"] or "", reverse=True)[:15]}
-        tabs = st.tabs([f"{k} ({len(v)})" for k, v in grupos.items()])
+        n_atr = sum(1 for o in grupos["Programadas"] if c.dias_atraso_ot(o))
+        if n_atr:
+            st.warning(f"{n_atr} orden{'es' if n_atr > 1 else ''} programada{'s' if n_atr > 1 else ''} con la fecha vencida.")
+        total_comp = sum(1 for o in d.ordenes if o["estado"] == "Completada")
+        tabs = st.tabs([f"{k} ({total_comp if k == 'Completadas' else len(v)})" for k, v in grupos.items()])
         for tab, lista in zip(tabs, grupos.values()):
             with tab:
                 if not lista:
                     st.caption("No hay órdenes en este estado.")
+                elif lista[0]["estado"] == "Completada" and total_comp > len(lista):
+                    st.caption(f"Se muestran las {len(lista)} más recientes de {total_comp}.")
                 for o in sorted(lista, key=lambda x: x["fecha_programada"]) if lista and lista[0]["estado"] != "Completada" else lista:
                     _fila(d, o, ub)
     with der.container(key="card_nueva_ot"):

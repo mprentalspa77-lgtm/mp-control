@@ -4,6 +4,7 @@ import json
 import urllib.request
 import streamlit as st
 from core import db
+from core.ui import ahora
 
 
 def _wmo(c: int) -> str:
@@ -21,7 +22,7 @@ def _consultar(lat: str, lon: str):
         j = json.load(r)
     d = j["daily"]
     dias = tuple((d["time"][i], d["temperature_2m_max"][i], d["temperature_2m_min"][i], d["precipitation_sum"][i], d["weather_code"][i]) for i in range(len(d["time"])))
-    return {"temp": round(j["current"]["temperature_2m"]), "estado": _wmo(int(j["current"]["weather_code"])), "dias": dias}
+    return {"temp": round(j["current"]["temperature_2m"]), "estado": _wmo(int(j["current"]["weather_code"])), "dias": dias, "hora": ahora().strftime("%H:%M")}
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -44,4 +45,4 @@ def texto() -> str:
         _guardar_historial(ciudad, r["dias"])
     except Exception:  # noqa: BLE001  (si la tabla aún no existe, el clima igual se muestra)
         pass
-    return f"{ciudad} · {r['temp']}° · {r['estado']}"
+    return f"{ciudad} · {r['temp']}° · {r['estado']} · {r['hora']}"

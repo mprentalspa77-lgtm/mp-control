@@ -81,7 +81,7 @@ def encabezado(titulo: str, en_vivo: bool) -> None:
     u = st.session_state["usuario"]
     estado = (f'<span style="color:var(--v)">●</span> En vivo · se actualiza cada 30 s · última {ahora().strftime("%H:%M:%S")}'
               if en_vivo else '<span style="color:var(--v)">●</span> Conectado · se guarda al instante')
-    html(f'<div class="top"><div><div class="m">Hola, {esc(u["nombre"])} · {"Gerencia" if u["jefe"] else "Operaciones"}</div><h1>{esc(titulo)}</h1></div>'
+    html(f'<div class="top"><div><div class="m">Hola, {esc(u["nombre"])} · {auth.perfil(u["rol"])}</div><h1>{esc(titulo)}</h1></div>'
          f'<div><span class="pill">{esc(clima.texto())}</span><span class="pill">{estado}</span></div></div>')
 
 

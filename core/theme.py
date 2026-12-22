@@ -77,7 +77,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] button:foc
 
 
 def aplicar(oculta_menu_lateral: bool = False, activo: str | None = None, borde_alerta: str | None = None) -> None:
-    css = _CSS
+    css = _CSS + '.st-key-card_alerta_venc{border-color:#FF7A6B!important}'
     if oculta_menu_lateral:
         css += 'section[data-testid="stSidebar"],[data-testid="stSidebarCollapsed"],[data-testid="stSidebarCollapseButton"],[data-testid="stSidebarCollapsedControl"]{display:none!important}'
     if activo:

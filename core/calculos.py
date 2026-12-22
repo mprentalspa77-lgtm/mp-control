@@ -67,9 +67,13 @@ def horometro_estimado(d: Datos, f: dict) -> float:
     uso = _num(d, "horas_uso_dia", 8)
     salida = a_fecha(ct["fecha_salida"])
     if f["ubicacion"] == "arriendo":
-        return ho + max(0.0, (ahora() - salida).total_seconds() / 86400) * uso
+        # Con el contrato vencido no hay respaldo de que siga trabajando: la estimación se detiene en la fecha de término.
+        fin = a_fecha(ct.get("termino_actual")) or ahora()
+        return ho + max(0.0, (min(ahora(), fin) - salida).total_seconds() / 86400) * uso
     if f["ubicacion"] == "patio-sin":
-        hasta = a_fecha(f.get("patio_sin_desde")) or ahora()
+        hasta = a_fecha(f.get("patio_sin_desde"))
+        if not hasta:  # está en el patio y no se sabe desde cuándo: no se suman horas
+            return ho
         return ho + max(0.0, (hasta - salida).total_seconds() / 86400) * uso
     return ho
 
@@ -97,10 +101,40 @@ def ot_preventiva_abierta(d: Datos, codigo: str):
                  and str(o["tipo_trabajo"]).startswith("Mantención preventiva")), None)
 
 
+def ots_abiertas(d: Datos, codigo: str) -> list:
+    return [o for o in d.ordenes if o["codigo_equipo"] == codigo and o["estado"] != "Completada"]
+
+
+def dias_atraso_ot(o: dict) -> int:
+    """Días de atraso de una OT que sigue Programada después de su fecha (0 si está al día)."""
+    f = a_fecha(o.get("fecha_programada"))
+    if o["estado"] != "Programada" or not f:
+        return 0
+    return max(0, (ahora().date() - f.date()).days)
+
+
+def contratos_vencidos(d: Datos) -> list[dict]:
+    """Contratos vigentes ya vencidos cuyo equipo sigue figurando en arriendo (el más antiguo primero)."""
+    now = ahora()
+    out = [c for c in d.contratos if c["estado"] == "Vigente" and a_fecha(c["termino_actual"]) < now
+           and (d.equipo(c["codigo_equipo"]) or {}).get("ubicacion") == "arriendo"]
+    return sorted(out, key=lambda c: a_fecha(c["termino_actual"]))
+
+
+def repuestos_que_bloquean(d: Datos) -> list[tuple]:
+    """(repuesto, OT) cuando el stock de HOY no alcanza para una OT abierta. La OT más antigua primero."""
+    out = []
+    for o in sorted(d.ordenes, key=lambda o: o.get("fecha_programada") or ""):
+        r = d.repuesto(o["id_repuesto"])
+        if o["estado"] != "Completada" and r and r.get("stock_actual") is not None and r["stock_actual"] < falta_ot(d, o):
+            out.append((r, o))
+    return out
+
+
 def alertas_mantencion(d: Datos) -> list[dict]:
     out = []
     for f in d.equipos:
-        if f["ubicacion"] == "desm" or ot_preventiva_abierta(d, f["codigo_equipo"]):
+        if f["ubicacion"] == "desm" or ots_abiertas(d, f["codigo_equipo"]):
             continue
         p = proxima_mantencion(d, f)
         if p["estado"] != "AL DÍA":
@@ -166,7 +200,7 @@ def decisiones(d: Datos) -> dict:
 
     return {
         "sin": sorted([e for e in d.equipos if e["ubicacion"] == "patio-sin"], key=lambda e: a_fecha(e.get("patio_sin_desde")) or now),
-        "venc": [c for c in vigentes if a_fecha(c["termino_actual"]) < now and en_ubic(c, ("arriendo",))],
+        "venc": contratos_vencidos(d),
         "rev": [e for e in d.equipos if e["ubicacion"] == "revision"],
         "mp": alertas_mantencion(d),
         "por": [c for c in vigentes if 0 < (a_fecha(c["termino_actual"]) - now).total_seconds() <= aviso.total_seconds() and en_ubic(c, ("arriendo",))],

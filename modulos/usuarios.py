@@ -3,7 +3,7 @@ La cuenta queda guardada en Supabase Auth (contraseña cifrada). La contraseña 
 from datetime import datetime, timezone
 import pandas as pd
 import streamlit as st
-from core import admin, db
+from core import admin, auth, db
 from core.ui import html, a_fecha, esc
 
 LIVE = False
@@ -34,7 +34,7 @@ def _solicitudes() -> None:
             st.markdown(f"**{esc(s['nombre'])}** · {esc(s['correo'])} · {a_fecha(s['fecha_hora']).strftime('%d-%m-%Y %H:%M')}")
             a, b, c1, c2 = st.columns([2, 1.2, 1, 1], vertical_alignment="bottom")
             usuario = a.text_input("Nombre de usuario", value=admin.usuario_desde_nombre(s["nombre"], existentes), key=f"sol_u_{sid}")
-            rol = b.selectbox("Perfil", ["Operario", "Jefe"], key=f"sol_r_{sid}")
+            rol = b.selectbox("Perfil", ["Operario", "Jefe"], format_func=auth.perfil, key=f"sol_r_{sid}")
             if c1.button("Aprobar y crear cuenta", type="primary", key=f"sol_ok_{sid}", disabled=not admin.disponible()):
                 try:
                     u = admin.usuario_desde_nombre(usuario, existentes) if usuario in existentes else usuario
@@ -56,7 +56,7 @@ def _cuentas() -> None:
     with st.container(key="card_cuentas"):
         html('<h3>Cuentas</h3><p class="help">Cambiar la contraseña genera una nueva automáticamente y la guarda en Supabase (si la cuenta aún no tenía acceso, lo crea). '
              'Desactivar una cuenta impide ingresar, sin borrar su historial.</p>')
-        st.dataframe(pd.DataFrame([{"Usuario": u["usuario"], "Nombre": u["nombre"], "Perfil": u["rol"], "Activa": u["activo"],
+        st.dataframe(pd.DataFrame([{"Usuario": u["usuario"], "Nombre": u["nombre"], "Perfil": auth.perfil(u["rol"]), "Activa": u["activo"],
                                     "Acceso": "Con acceso" if u.get("auth_uid") else "Sin acceso (generar contraseña)",
                                     "Baja": a_fecha(u["fecha_baja"]).strftime("%d-%m-%Y") if u.get("fecha_baja") else "—"} for u in usuarios]),
                      width="stretch", hide_index=True)
@@ -88,7 +88,7 @@ def _cuentas() -> None:
         if elegido == yo:
             st.caption("No puedes desactivar ni cambiar el perfil de tu propia cuenta.")
         st.markdown("**Cambiar perfil**")
-        nuevo_rol = st.selectbox("Perfil", ["Operario", "Jefe"], index=0 if u["rol"] == "Operario" else 1, key=f"cta_rol_{elegido}", disabled=elegido == yo)
+        nuevo_rol = st.selectbox("Perfil", ["Operario", "Jefe"], index=0 if u["rol"] == "Operario" else 1, format_func=auth.perfil, key=f"cta_rol_{elegido}", disabled=elegido == yo)
         if c1.button("Guardar perfil", key="cta_rol_ok", disabled=elegido == yo or nuevo_rol == u["rol"], width="stretch"):
             try:
                 db.actualizar("usuarios", {"rol": nuevo_rol}, "usuario", elegido)

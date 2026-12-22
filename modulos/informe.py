@@ -1,8 +1,9 @@
 """Informe mensual de costos (gerencia): gasto en repuestos por equipo y por repuesto, mantenciones y compras del mes elegido."""
+from datetime import timedelta
 import pandas as pd
 import streamlit as st
 from core import db
-from core.ui import html, esc, dinero, MESES
+from core.ui import html, esc, dinero, ahora, a_fecha, MESES
 from modulos._comun import pie_exportar
 from modulos._graficos import barras_horizontales, barras_por_mes
 
@@ -32,7 +33,18 @@ def render() -> None:
     monto_comp = float(comp["monto_clp"].sum()) if len(comp) else 0.0
     prev = [m for m in meses if m < mes]
     gasto_prev = float(ge[ge["mes_clave"] == prev[0]]["gasto_clp"].sum()) if prev and len(ge) else 0.0
-    var = f"{(gasto - gasto_prev) / gasto_prev * 100:+.0f}% vs. {_mes(prev[0])}" if gasto_prev else "sin mes anterior para comparar"
+    hoy = ahora()
+    en_curso = mes == hoy.year * 100 + hoy.month
+    tramo = ""
+    if en_curso:  # mes incompleto: se compara contra los mismos días del mes anterior
+        ini = hoy.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        ini_ant = (ini - timedelta(days=1)).replace(day=1)
+        corte = min(ini_ant + (hoy - ini), ini)
+        usos = db.tabla("vista_uso", "fecha_hora,subtotal_clp")
+        gasto_prev = float(sum(u["subtotal_clp"] or 0 for u in usos if ini_ant <= a_fecha(u["fecha_hora"]) < corte))
+        prev = [ini_ant.year * 100 + ini_ant.month]
+        tramo = f" (días 1 a {(corte - timedelta(seconds=1)).day})"
+    var = f"{(gasto - gasto_prev) / gasto_prev * 100:+.0f}% vs. {_mes(prev[0])}{tramo}" if gasto_prev else "sin gasto comparable anterior"
     html('<div class="kpis">'
          f'<div class="kpi"><span>Gasto en repuestos</span><b>{dinero(gasto)}</b><span>{esc(var)}</span></div>'
          f'<div class="kpi"><span>Unidades usadas</span><b>{unidades}</b><span>en el mes</span></div>'

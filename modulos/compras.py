@@ -47,13 +47,15 @@ def render() -> None:
     with izq.container(key="card_ordenes"):
         html('<h3>Órdenes de compra</h3><p class="help">Una compra nace pendiente, la gerencia la aprueba y, al llegar, se marca recibida con su factura (el stock sube solo).</p>')
         grupos = {"Pendientes": [k for k in d.compras if k["estado"] == "Pendiente"], "Aprobadas": [k for k in d.compras if k["estado"] == "Aprobada"],
-                  "Recibidas": sorted([k for k in d.compras if k["estado"] == "Recibida"], key=lambda k: k["fecha_hora"], reverse=True)[:12]}
+                  "Recibidas": sorted([k for k in d.compras if k["estado"] == "Recibida"], key=lambda k: k["fecha_hora"], reverse=True)}
         tabs = st.tabs([f"{n} ({len(v)})" for n, v in grupos.items()])
         for tab, lista in zip(tabs, grupos.values()):
             with tab:
                 if not lista:
                     st.caption("No hay órdenes en este estado.")
-                for k in lista:
+                if len(lista) > 12:
+                    st.caption(f"Se muestran 12 de {len(lista)}; el detalle completo está en Exportar a Excel.")
+                for k in lista[:12]:
                     _fila(d, k, jefe, provs)
     with der.container(key="card_nueva_compra"):
         sug = st.session_state.pop("compra_sugerida", None)

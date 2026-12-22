@@ -22,8 +22,8 @@ create view lk_flota as
 with base as (
   select e.*, ct.num_contrato, ct.fecha_salida, cl.nombre as cliente, ct.destino, p.intervalo_h, p.limite_h, p.umbral_h,
          e.horometro_h + case
-           when e.ubicacion = 'arriendo' and ct.fecha_salida is not null then greatest(0, extract(epoch from (now() - ct.fecha_salida)) / 86400) * p.uso_dia_h
-           when e.ubicacion = 'patio-sin' and ct.fecha_salida is not null then greatest(0, extract(epoch from (coalesce(e.patio_sin_desde, now()) - ct.fecha_salida)) / 86400) * p.uso_dia_h
+           when e.ubicacion = 'arriendo' and ct.fecha_salida is not null then greatest(0, extract(epoch from (least(now(), ct.fecha_termino_original + make_interval(days => coalesce((select sum(x.dias) from extensiones_contrato x where x.num_contrato = ct.num_contrato), 0)::int)) - ct.fecha_salida)) / 86400) * p.uso_dia_h
+           when e.ubicacion = 'patio-sin' and ct.fecha_salida is not null and e.patio_sin_desde is not null then greatest(0, extract(epoch from (e.patio_sin_desde - ct.fecha_salida)) / 86400) * p.uso_dia_h
            else 0 end as ho_est
   from equipos e cross join lk_parametros p
   left join lateral (select * from contratos c where c.codigo_equipo = e.codigo_equipo and c.estado = 'Vigente' limit 1) ct on true

@@ -15,7 +15,8 @@ def render() -> None:
         p = c.proxima_mantencion(d, f)
         filas.append({"Equipo": f["codigo_equipo"], "Nombre": f["nombre"], "Último servicio (h)": int(p["hs"]),
                       "Horómetro estimado (h)": p["est"], "Próximo servicio (h)": int(p["n1"]),
-                      "Faltan (h)": int(p["resto"]), "Estado": p["estado"]})
+                      "Faltan (h)": int(p["resto"]), "Estado": p["estado"],
+                      "OT abierta": ", ".join(o["ot"] for o in c.ots_abiertas(d, f["codigo_equipo"])) or "—"})
     filas.sort(key=lambda r: r["Faltan (h)"])
-    st.caption("Horómetro estimado = última lectura + horas de uso por día × días en arriendo. Los umbrales salen de la tabla config.")
+    st.caption("Horómetro estimado = última lectura + horas de uso por día × días en arriendo. En contratos vencidos se cuenta solo hasta la fecha de término. Los umbrales salen de la tabla config.")
     st.dataframe(pd.DataFrame(filas), width="stretch", hide_index=True)

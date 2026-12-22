@@ -47,7 +47,11 @@ def consumo(usos: list, repuestos: list, ver_precios: bool, meses: int = 6, dias
     anterior = float(por_mes.iloc[-2]["valor"]) if len(por_mes) > 1 else 0.0
     previos = por_mes.iloc[-4:-1]["valor"]
     promedio = float(previos.mean()) if len(previos) else 0.0
-    variacion = ((actual - anterior) / anterior * 100) if anterior else None
+    # El mes en curso está incompleto: se compara contra los MISMOS días del mes anterior, no contra el mes completo.
+    ini_ant = (inicio_mes - timedelta(days=1)).replace(day=1)
+    corte_ant = min(ini_ant + (hoy - inicio_mes), inicio_mes)
+    mismo_tramo = float(df[(df["fecha"] >= ini_ant) & (df["fecha"] < corte_ant)][clave].sum()) if len(df) else 0.0
+    variacion = ((actual - mismo_tramo) / mismo_tramo * 100) if mismo_tramo else None
     return {"medida": "CLP" if ver_precios else "unidades", "por_mes": por_mes, "top_repuestos": top_rep, "top_equipos": top_eq,
             "mes_actual": actual, "promedio_3m": promedio, "variacion_pct": variacion, "mes_nombre": lista_meses[-1], "hay_datos": bool(len(df))}
 
