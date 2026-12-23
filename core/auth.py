@@ -58,7 +58,8 @@ def solicitar_acceso(nombre: str, correo: str) -> tuple[bool, str]:
         return False, "Completa tu nombre y un correo válido."
     try:
         db.cliente().table("solicitudes_acceso").insert({
-            "nombre": nombre, "correo": correo, "fecha_hora": datetime.now(timezone.utc).isoformat(), "estado": "Pendiente"}).execute()
+            "nombre": nombre, "correo": correo, "fecha_hora": datetime.now(timezone.utc).isoformat(), "estado": "Pendiente"},
+            returning="minimal").execute()  # sin sesión se puede crear la solicitud, pero no leerla
     except Exception:  # noqa: BLE001
         return False, "No pudimos enviar la solicitud. Inténtalo de nuevo."
     return True, "Solicitud enviada. Juan la verá en Usuarios y accesos."
